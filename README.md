@@ -194,6 +194,18 @@
 ---
 
 ## Academic Research
+### 🆕 Latest arXiv Research (2026-03-01)
+- **[Toward Wireless Human-Machine Collaboration in the 6G Era](http://arxiv.org/abs/2602.22662v1)** (2026-02-26)
+  > *The next industrial revolution, Industry 5.0, will be driven by advanced technologies that foster human-machine collaboration (HMC). It will leverage human creativity, judgment, and dexterity with the...*
+- **[Enhancing Cellular-enabled Collaborative Robots Planning through GNSS data for SAR Scenarios](http://arxiv.org/abs/2602.21899v1)** (2026-02-25)
+  > *Cellular-enabled collaborative robots are becoming paramount in Search-and-Rescue (SAR) and emergency response. Crucially dependent on resilient mobile network connectivity, they serve as invaluable a...*
+- **[X-REFINE: XAI-based RElevance input-Filtering and archItecture fiNe-tuning for channel Estimation](http://arxiv.org/abs/2602.22277v1)** (2026-02-25)
+  > *AI-native architectures are vital for 6G wireless communications. The black-box nature and high complexity of deep learning models employed in critical applications, such as channel estimation, limit ...*
+- **[From Specialist to Large Models: A Paradigm Evolution Towards Semantic-Aware MIMO](http://arxiv.org/abs/2602.21672v1)** (2026-02-25)
+  > *The sixth generation (6G) network is expected to deploy larger multiple-input multiple-output (MIMO) arrays to support massive connectivity, which will increase overhead and latency at the physical la...*
+- **[Compensating the Packet Delay Variation for 6G Integrated with IEEE Time-Sensitive Networking](http://arxiv.org/abs/2602.21444v1)** (2026-02-24)
+  > *6G is deemed as a key technology to support emerging applications with stringent requirements for highly dependable and timecritical communication. In this paper, we investigate 6G networks integrated...*
+
 ### 🆕 Latest arXiv Research (2026-02-01)
 - **[SymbXRL: Symbolic Explainable Deep Reinforcement Learning for Mobile Networks](http://arxiv.org/abs/2601.22024v1)** (2026-01-29)
   > *The operation of future 6th-generation (6G) mobile networks will increasingly rely on the ability of deep reinforcement learning (DRL) to optimize network decisions in real-time. DRL yields demonstrat...*
