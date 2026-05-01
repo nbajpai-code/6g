@@ -194,6 +194,18 @@
 ---
 
 ## Academic Research
+### 🆕 Latest arXiv Research (2026-05-01)
+- **[Sensing-Assisted Channel Estimation for Flexible-Antenna Systems: A Unified Framework](http://arxiv.org/abs/2604.27626v1)** (2026-04-30)
+  > *Flexible-antenna systems, which use a small number of radio frequency (RF) chains to dynamically access a large set of candidate antenna locations, have emerged as a hardware-efficient architecture fo...*
+- **[Input Distribution Design for Ranging-Oriented OFDM-ISAC Systems Under Frequency-Selective Fading](http://arxiv.org/abs/2604.26778v1)** (2026-04-29)
+  > *The implementation of the \ac{isac} feature in \ac{6g} networks is most likely to be based on the framework of \ac{ofdm}. Input distribution design, or constellation design, is a crucial technique in ...*
+- **[A Comparative study on THz Communication Systems: Photonics versus Electronics Approaches](http://arxiv.org/abs/2604.26408v1)** (2026-04-29)
+  > *Terahertz (THz) communication has emerged as a key enabler for sixth-generation (6G) networks, offering ultrawide bandwidths to support data-intensive applications such as holographic telepresence and...*
+- **[Slice Agent: Identifying and Isolating Slices in Shared Open Radio Unit](http://arxiv.org/abs/2604.25857v1)** (2026-04-28)
+  > *Network Slice as a Service (NSaaS) is a key enabler of Beyond Fifth Generation (5G) and Sixth Generation (6G) networks, supporting next-generation applications such as extended reality (XR), immersive...*
+- **[Digital Twin-assisted belief-state reinforcement learning for latency-robust ISAC in 6G networks](http://arxiv.org/abs/2604.25967v1)** (2026-04-28)
+  > *Integrated Sensing and Communication (ISAC) enables joint data transmission and environmental perception for sixth-generation (6G) networks, but centralized and virtualized RAN control loops introduce...*
+
 ### 🆕 Latest arXiv Research (2026-03-01)
 - **[Toward Wireless Human-Machine Collaboration in the 6G Era](http://arxiv.org/abs/2602.22662v1)** (2026-02-26)
   > *The next industrial revolution, Industry 5.0, will be driven by advanced technologies that foster human-machine collaboration (HMC). It will leverage human creativity, judgment, and dexterity with the...*
