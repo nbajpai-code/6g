@@ -23,6 +23,12 @@ from urllib.parse import parse_qs, urlparse
 
 from openran.__version__ import __version__
 from openran.e2 import E2NodeSimulator
+from openran.e2ap_codec import (
+    E2apFrameError,
+    build_e2_setup_pdu,
+    decode_e2ap_pdu,
+    encode_e2ap_pdu,
+)
 from openran.near_rt_ric import NearRtRic
 from openran.sdl import SharedDataLayer
 from openran.smo import SmoNonRtRic
@@ -115,6 +121,13 @@ class OpenRanApp:
                 ptype = (query.get("policy_type_id") or [None])[0]
                 return int(HTTPStatus.OK), "application/json; charset=utf-8", {"policies": self.smo.list_a1_policies(policy_type_id=ptype)}
 
+            if path.startswith("/a1-p/policies/"):
+                pid = path.split("/a1-p/policies/", 1)[1].strip("/")
+                pol = self.smo.get_a1_policy(pid)
+                if pol is None:
+                    return int(HTTPStatus.NOT_FOUND), "application/json; charset=utf-8", {"error": f"A1 policy '{pid}' not found."}
+                return int(HTTPStatus.OK), "application/json; charset=utf-8", pol
+
             if path == "/e2/nodes":
                 return int(HTTPStatus.OK), "application/json; charset=utf-8", {"scenario": self.e2_sim.active_scenario, "nodes": [n.to_dict() for n in self.sdl.list_nodes()]}
 
@@ -180,6 +193,69 @@ class OpenRanApp:
                     {"scenario": self.e2_sim.active_scenario, "near_rt_ric": near_rt, "non_rt_ric": non_rt},
                 )
 
+            if path == "/o2/ocloud/scale":
+                ocloud_id = str(payload.get("ocloud_id") or "")
+                try:
+                    ran_gpu = float(payload["ran_allocated_gpu"])
+                    ai_gpu = float(payload["ai_workload_gpu"])
+                    updated = self.smo.scale_o2_ocloud(
+                        ocloud_id, ran_allocated_gpu=ran_gpu, ai_workload_gpu=ai_gpu
+                    )
+                except (KeyError, TypeError, ValueError) as exc:
+                    return int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": str(exc)}
+                return int(HTTPStatus.OK), "application/json; charset=utf-8", updated
+
+            if path == "/e2/codec/roundtrip":
+                node_id = str(payload.get("node_id") or "E2-GNB-THZ-03")
+                node = self.sdl.get_node(node_id)
+                if node is None:
+                    return int(HTTPStatus.NOT_FOUND), "application/json; charset=utf-8", {"error": f"E2 node '{node_id}' not found."}
+                secret = payload.get("shared_secret")
+                secret_str = str(secret) if secret is not None else None
+                try:
+                    pdu = build_e2_setup_pdu(node)
+                    wire = encode_e2ap_pdu(pdu, shared_secret=secret_str)
+                    decoded = decode_e2ap_pdu(wire, shared_secret=secret_str)
+                except E2apFrameError as exc:
+                    return int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": str(exc)}
+                return (
+                    int(HTTPStatus.OK),
+                    "application/json; charset=utf-8",
+                    {
+                        "wire_bytes": len(wire),
+                        "wg11_hmac_signed": secret_str is not None,
+                        "decoded_pdu": decoded,
+                    },
+                )
+
+            return int(HTTPStatus.NOT_FOUND), "application/json; charset=utf-8", {"error": f"Route '{path}' not found."}
+
+        if upper == "PUT":
+            if path.startswith("/a1-p/policies/"):
+                pid = path.split("/a1-p/policies/", 1)[1].strip("/")
+                ptype = str(payload.get("policy_type_id") or "")
+                stmt = payload.get("statement")
+                if not isinstance(stmt, dict):
+                    return int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": "Field 'statement' (object) is required."}
+                try:
+                    pol = self.smo.put_a1_policy(
+                        ptype,
+                        stmt,
+                        scope=payload.get("scope"),
+                        policy_id=pid,
+                    )
+                except ValueError as exc:
+                    return int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": str(exc)}
+                return int(HTTPStatus.OK), "application/json; charset=utf-8", pol.to_dict()
+            return int(HTTPStatus.NOT_FOUND), "application/json; charset=utf-8", {"error": f"Route '{path}' not found."}
+
+        if upper == "DELETE":
+            if path.startswith("/a1-p/policies/"):
+                pid = path.split("/a1-p/policies/", 1)[1].strip("/")
+                deleted = self.smo.delete_a1_policy(pid)
+                if not deleted:
+                    return int(HTTPStatus.NOT_FOUND), "application/json; charset=utf-8", {"error": f"A1 policy '{pid}' not found."}
+                return int(HTTPStatus.OK), "application/json; charset=utf-8", {"deleted": True, "policy_id": pid}
             return int(HTTPStatus.NOT_FOUND), "application/json; charset=utf-8", {"error": f"Route '{path}' not found."}
 
         return int(HTTPStatus.METHOD_NOT_ALLOWED), "application/json; charset=utf-8", {"error": f"Method '{upper}' not allowed."}
@@ -221,16 +297,33 @@ class OpenRanHandler(BaseHTTPRequestHandler):
         st, ctype, payload = self.server.app.dispatch("GET", self.path)
         self._send(st, ctype, payload)
 
-    def do_POST(self) -> None:  # noqa: N802
+    def _read_json_body(self) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
         length = int(self.headers.get("Content-Length") or 0)
-        body: Dict[str, Any] = {}
-        if length > 0:
-            try:
-                body = json.loads(self.rfile.read(length).decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                self._send(int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": str(exc)})
-                return
+        if length <= 0:
+            return {}, None
+        try:
+            return json.loads(self.rfile.read(length).decode("utf-8")), None
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            return None, str(exc)
+
+    def do_POST(self) -> None:  # noqa: N802
+        body, err = self._read_json_body()
+        if err is not None:
+            self._send(int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": err})
+            return
         st, ctype, payload = self.server.app.dispatch("POST", self.path, body)
+        self._send(st, ctype, payload)
+
+    def do_PUT(self) -> None:  # noqa: N802
+        body, err = self._read_json_body()
+        if err is not None:
+            self._send(int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": err})
+            return
+        st, ctype, payload = self.server.app.dispatch("PUT", self.path, body)
+        self._send(st, ctype, payload)
+
+    def do_DELETE(self) -> None:  # noqa: N802
+        st, ctype, payload = self.server.app.dispatch("DELETE", self.path)
         self._send(st, ctype, payload)
 
 
