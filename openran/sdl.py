@@ -234,6 +234,27 @@ class SharedDataLayer:
             for r in rows
         ]
 
+    def get_policy(self, policy_id: str) -> Optional[A1Policy]:
+        row = self._conn.execute(
+            "SELECT * FROM a1_policies WHERE policy_id = ?", (policy_id,)
+        ).fetchone()
+        if row is None:
+            return None
+        return A1Policy(
+            policy_id=row["policy_id"],
+            policy_type_id=row["policy_type_id"],
+            scope=json.loads(row["scope_json"]),
+            statement=json.loads(row["statement_json"]),
+            enforced=bool(row["enforced"]),
+            created_by=row["created_by"],
+            updated_at=row["updated_at"],
+        )
+
+    def delete_policy(self, policy_id: str) -> bool:
+        cur = self._conn.execute("DELETE FROM a1_policies WHERE policy_id = ?", (policy_id,))
+        self._conn.commit()
+        return cur.rowcount > 0
+
     # --- E2SM-RC Control Audit Ledger ---
     def record_control(self, action: E2ControlAction, *, status: str) -> Dict[str, Any]:
         params_json = json.dumps(action.parameters, sort_keys=True)

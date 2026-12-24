@@ -96,6 +96,13 @@ class SmoNonRtRic:
     def list_a1_policies(self, *, policy_type_id: Optional[str] = None) -> List[Dict[str, Any]]:
         return [p.to_dict() for p in self.sdl.list_policies(policy_type_id=policy_type_id)]
 
+    def get_a1_policy(self, policy_id: str) -> Optional[Dict[str, Any]]:
+        pol = self.sdl.get_policy(policy_id)
+        return pol.to_dict() if pol is not None else None
+
+    def delete_a1_policy(self, policy_id: str) -> bool:
+        return self.sdl.delete_policy(policy_id)
+
     # --- O1 FCAPS Interface ---
     def get_o1_kpm_summary(self) -> Dict[str, Any]:
         recent = self.sdl.list_kpm(limit=30)
@@ -138,6 +145,24 @@ class SmoNonRtRic:
             "gpu_utilization_pct": round(((ran_gpu + ai_gpu) / total_gpu) * 100.0, 2) if total_gpu else 0.0,
             "nodes": [n.to_dict() for n in nodes],
         }
+
+    def scale_o2_ocloud(
+        self, ocloud_id: str, *, ran_allocated_gpu: float, ai_workload_gpu: float
+    ) -> Dict[str, Any]:
+        target = next((n for n in self.sdl.list_ocloud() if n.ocloud_id == ocloud_id), None)
+        if target is None:
+            raise ValueError(f"Unknown O-Cloud node '{ocloud_id}'.")
+        if ran_allocated_gpu < 0 or ai_workload_gpu < 0:
+            raise ValueError("GPU allocations must be non-negative.")
+        if ran_allocated_gpu + ai_workload_gpu > target.total_gpu_units:
+            raise ValueError(
+                f"Requested GPU units ({ran_allocated_gpu + ai_workload_gpu:.2f}) exceed "
+                f"capacity ({target.total_gpu_units:.2f}) on {ocloud_id}."
+            )
+        target.ran_allocated_gpu = round(float(ran_allocated_gpu), 2)
+        target.ai_workload_gpu = round(float(ai_workload_gpu), 2)
+        self.sdl.upsert_ocloud(target)
+        return target.to_dict()
 
     # --- Non-RT RIC rApp Loop ---
     def run_rapps(self) -> Dict[str, Any]:
