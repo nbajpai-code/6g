@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openran-6g"
-version = "1.0.0"
+version = "1.1.0"
 description = "Industry-standard 6G Open RAN (O-RAN Alliance WG1-WG11 / 3GPP Rel-19/20 / AI-RAN) OSS Reference Stack: SMO, Non-RT RIC, Near-RT RIC, xApps/rApps, E2/A1/O1/O2, and WG11 Zero-Trust."
 readme = "README.md"
 license = {text = "MIT"}

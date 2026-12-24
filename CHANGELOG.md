@@ -3,6 +3,14 @@
 All notable changes to **6G Open RAN OSS Stack (`openran-6g`)** are documented in this file.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-24
+
+### Added
+- **3GPP Rel-20 ISAC Sensing & Mobility Handover xApps (`openran/xapps.py`, `openran/models.py`, `openran/e2.py`):** Added `IsacSensingXApp` (Sub-THz beam obstruction detection & re-steering with `ORAN_IsacSensing_6G_1.0` A1 policy and `ISAC_BEAM_OBSTRUCTION` O1 alarms) and `MobilityHandoverXApp` (high-velocity A3 offset / TTT tuning distinct from WG11 RF jamming), plus `isac_obstruction` and `mobility_wave` E2 simulator scenarios.
+- **O-RAN WG3 E2AP v3.0 Wire Framing Codec (`openran/e2ap_codec.py`):** Deterministic length-prefixed binary framing (`E2AP` magic + payload length + CRC32 trailer + optional WG11 HMAC-SHA256 attestation) for `E2SetupRequest`, `RICIndication`, `RICControlRequest`, and `RICControlAcknowledge`.
+- **Full A1 Policy Lifecycle CRUD & O2 O-Cloud Scaling (`openran/api.py`, `openran/smo.py`, `openran/sdl.py`):** Added `GET`/`PUT`/`DELETE /a1-p/policies/{policy_id}`, `POST /o2/ocloud/scale`, and `POST /e2/codec/roundtrip`.
+- **7-Gate RIC Evaluation Benchmark (`benchmarks/run_ric_benchmark.py`):** Extended deterministic benchmark with ISAC beam recovery, mobility handover stabilization, and E2AP wire framing verification gates.
+
 ## [1.0.0] - 2026-12-24
 
 ### Added
