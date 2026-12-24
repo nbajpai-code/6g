@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test & static security tools
+        run: pip install pytest ruff bandit
+      - name: Run Ruff static checks
+        run: ruff check openran tests --select E9,F63,F7,F82
+      - name: Run Bandit SAST scan
+        run: bandit -r openran -ll -s B310,B608 -q
+      - name: Run pytest suite
+        run: PYTHONPATH=. pytest -v
