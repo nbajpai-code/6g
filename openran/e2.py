@@ -60,16 +60,28 @@ class E2NodeSimulator:
         self._rng = random.Random(seed)
         self._scenario: str = "normal"
         self._prb_offsets: Dict[str, float] = {}
+        self._beam_steered_nodes: set[str] = set()
+        self._ho_tuned_nodes: set[str] = set()
         for node in default_6g_topology():
             self.sdl.upsert_node(node)
 
     def set_scenario(self, scenario: str) -> str:
-        valid = {"normal", "traffic_surge", "energy_valley", "rf_jamming", "hrllc_burst"}
+        valid = {
+            "normal",
+            "traffic_surge",
+            "energy_valley",
+            "rf_jamming",
+            "hrllc_burst",
+            "isac_obstruction",
+            "mobility_wave",
+        }
         clean = scenario.strip().lower()
         if clean not in valid:
             raise ValueError(f"Unknown scenario '{scenario}'. Valid: {sorted(valid)}")
         self._scenario = clean
         self._prb_offsets.clear()
+        self._beam_steered_nodes.clear()
+        self._ho_tuned_nodes.clear()
         return self._scenario
 
     @property
@@ -92,6 +104,8 @@ class E2NodeSimulator:
                 isac_cm = 50.0
                 sinr = 20.0
                 ho_fail = 0.0
+                rcs_dbm2 = -25.0
+                vel_mps = 0.0
             elif node.state == "quarantined":
                 prb = 5.0
                 thp = 10.0
@@ -101,11 +115,16 @@ class E2NodeSimulator:
                 isac_cm = 100.0
                 sinr = 5.0
                 ho_fail = 0.0
+                rcs_dbm2 = -20.0
+                vel_mps = 0.0
             else:
                 base_prb = {"FR1": 52.0, "FR3": 44.0, "SubTHz": 38.0}.get(node.band, 45.0)
                 base_lat = {"FR1": 2.2, "FR3": 0.9, "SubTHz": 0.35}.get(node.band, 1.0)
                 base_sinr = {"FR1": 18.0, "FR3": 21.0, "SubTHz": 24.0}.get(node.band, 19.0)
                 ho_fail = 0.6
+                isac_base = 2.5 if node.band == "SubTHz" else (12.0 if node.band == "FR3" else 35.0)
+                rcs_dbm2 = -10.0 if node.band == "SubTHz" else -15.0
+                vel_mps = 1.2
 
                 if self._scenario == "traffic_surge" and node.band == "FR1":
                     base_prb = 91.0
@@ -119,6 +138,15 @@ class E2NodeSimulator:
                 elif self._scenario == "hrllc_burst" and node.band == "SubTHz":
                     base_prb = 76.0
                     base_lat = 1.85  # Violates 1.0ms 6G HRLLC SLA unless PRB quota adjusted!
+                elif self._scenario == "isac_obstruction" and node.band == "SubTHz":
+                    isac_base = 2.8 if node.node_id in self._beam_steered_nodes else 18.5
+                    base_sinr = 22.5 if node.node_id in self._beam_steered_nodes else 10.5
+                    rcs_dbm2 = 8.5
+                    vel_mps = 14.2
+                elif self._scenario == "mobility_wave" and node.band == "FR3":
+                    ho_fail = 1.4 if node.node_id in self._ho_tuned_nodes else 9.5
+                    base_sinr = 15.5
+                    vel_mps = 28.0
 
                 prb = max(1.0, min(99.0, round(base_prb + offset + jitter, 2)))
                 bw_factor = node.bandwidth_mhz / 100.0
@@ -128,7 +156,7 @@ class E2NodeSimulator:
                 hrllc_quota = float(node.slice_quotas.get("HRLLC", 30.0))
                 lat_relief = max(0.4, 1.0 - max(0.0, (hrllc_quota - 35.0) / 100.0))
                 latency = round(max(0.15, base_lat * lat_relief), 3)
-                isac_cm = round(2.5 if node.band == "SubTHz" else (12.0 if node.band == "FR3" else 35.0), 2)
+                isac_cm = round(isac_base, 2)
                 sinr = round(base_sinr + self._rng.uniform(-1.0, 1.0), 2)
 
             kpm = CellMetricsKPM(
@@ -146,6 +174,8 @@ class E2NodeSimulator:
                 isac_sensing_accuracy_cm=isac_cm,
                 sinr_db=sinr,
                 handover_failure_rate_pct=ho_fail,
+                isac_rcs_dbm2=rcs_dbm2,
+                isac_target_velocity_mps=vel_mps,
                 slice_prb_usage={
                     k: round(prb * (v / 100.0), 2) for k, v in node.slice_quotas.items()
                 },
@@ -168,16 +198,20 @@ class E2NodeSimulator:
             node.state = "quarantined"
         elif action.action_type == "CONTROL_HANDOVER":
             offload = float(action.parameters.get("offload_prb_pct", 18.0))
-            self._prb_offsets[node.node_id] = self._prb_offsets.get(node.node_id, 0.0) - offload
-            target_id = action.parameters.get("target_node_id")
-            if target_id:
-                self._prb_offsets[str(target_id)] = self._prb_offsets.get(str(target_id), 0.0) + offload * 0.6
+            if offload > 0.0:
+                self._prb_offsets[node.node_id] = self._prb_offsets.get(node.node_id, 0.0) - offload
+                target_id = action.parameters.get("target_node_id")
+                if target_id:
+                    self._prb_offsets[str(target_id)] = self._prb_offsets.get(str(target_id), 0.0) + offload * 0.6
+            if action.parameters.get("a3_offset_db") is not None:
+                self._ho_tuned_nodes.add(node.node_id)
         elif action.action_type == "CONTROL_PRB_QUOTA":
             quotas = action.parameters.get("slice_quotas")
             if isinstance(quotas, dict) and abs(sum(float(v) for v in quotas.values()) - 100.0) <= 1.0:
                 node.slice_quotas = {str(k): float(v) for k, v in quotas.items()}
         elif action.action_type == "CONTROL_BEAM_STEER":
             self._prb_offsets[node.node_id] = self._prb_offsets.get(node.node_id, 0.0) - 5.0
+            self._beam_steered_nodes.add(node.node_id)
 
         self.sdl.upsert_node(node)
         return node

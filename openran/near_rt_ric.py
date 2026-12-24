@@ -17,6 +17,8 @@ from openran.security_wg11 import Wg11SecurityGuard
 from openran.xapps import (
     AnomalySecurityXApp,
     EnergySleepXApp,
+    IsacSensingXApp,
+    MobilityHandoverXApp,
     SliceSlaXApp,
     TrafficSteeringXApp,
     XApp,
@@ -77,6 +79,8 @@ class NearRtRic:
         self.xapps: List[XApp] = xapps or [
             AnomalySecurityXApp(),
             SliceSlaXApp(),
+            IsacSensingXApp(),
+            MobilityHandoverXApp(),
             TrafficSteeringXApp(),
             EnergySleepXApp(),
         ]
