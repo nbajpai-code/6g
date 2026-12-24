@@ -15,6 +15,7 @@ import json
 from typing import Any, Dict
 
 from openran.e2 import E2NodeSimulator
+from openran.e2ap_codec import build_e2_setup_pdu, decode_e2ap_pdu, encode_e2ap_pdu
 from openran.near_rt_ric import NearRtRic
 from openran.sdl import SharedDataLayer
 from openran.smo import SmoNonRtRic
@@ -53,17 +54,38 @@ def run_benchmark() -> Dict[str, Any]:
         energy_savings_pct = round(((baseline_watts - valley_watts) / baseline_watts) * 100.0, 2)
         ai_gpu_units = rapp_res["ai_ran_gpu_scheduler_rapp"]["total_ai_inference_gpu_units"]
 
-        # 4. WG11 RF Jamming detection & quarantine
-        # Wake FR3 first to simulate active cell under RF jamming
-        fr3 = sdl.get_node("E2-GNB-FR3-02")
-        if fr3:
-            fr3.state = "active"
-            sdl.upsert_node(fr3)
+        # Wake FR3 & SubTHz before active RF/ISAC/Mobility scenarios
+        for nid in ("E2-GNB-FR3-02", "E2-GNB-THZ-03"):
+            node = sdl.get_node(nid)
+            if node:
+                node.state = "active"
+                sdl.upsert_node(node)
+
+        # 4. 3GPP Rel-20 ISAC sensing obstruction recovery
+        sim.set_scenario("isac_obstruction")
+        pre_isac_cm = [k for k in sim.emit_kpm_indications() if k.band == "SubTHz"][0].isac_sensing_accuracy_cm
+        ric.run_control_tick()
+        post_isac_cm = [k for k in sim.emit_kpm_indications() if k.band == "SubTHz"][0].isac_sensing_accuracy_cm
+
+        # 5. High-velocity Mobility handover stabilization
+        sim.set_scenario("mobility_wave")
+        pre_ho_fail = [k for k in sim.emit_kpm_indications() if k.band == "FR3"][0].handover_failure_rate_pct
+        ric.run_control_tick()
+        post_ho_fail = [k for k in sim.emit_kpm_indications() if k.band == "FR3"][0].handover_failure_rate_pct
+
+        # 6. WG11 RF Jamming detection & quarantine
         sim.set_scenario("rf_jamming")
         jam_tick = ric.run_control_tick()
         jamming_quarantined = any(
             c["action_type"] == "CONTROL_QUARANTINE_NODE" for c in jam_tick["applied_controls"]
         )
+
+        # 7. E2AP v3.0 wire framing + WG11 HMAC attestation round-trip
+        thz_node = sdl.get_node("E2-GNB-THZ-03")
+        assert thz_node is not None
+        wire = encode_e2ap_pdu(build_e2_setup_pdu(thz_node), shared_secret="benchmark-wg11-key")
+        decoded = decode_e2ap_pdu(wire, shared_secret="benchmark-wg11-key")
+        e2ap_wire_verified = decoded["message_type"] == "E2SetupRequest" and decoded["e2ap_version"] == "3.0"
 
         audit = sdl.verify_control_audit_integrity()
         return {
@@ -72,7 +94,12 @@ def run_benchmark() -> Dict[str, Any]:
             "hrllc_latency_after_ms": post_lat,
             "energy_savings_pct": energy_savings_pct,
             "ai_ran_inference_gpu_units": ai_gpu_units,
+            "isac_accuracy_before_cm": pre_isac_cm,
+            "isac_accuracy_after_cm": post_isac_cm,
+            "mobility_ho_fail_before_pct": pre_ho_fail,
+            "mobility_ho_fail_after_pct": post_ho_fail,
             "wg11_jamming_quarantined": jamming_quarantined,
+            "e2ap_wire_verified": e2ap_wire_verified,
             "audit_integrity_verified": audit["integrity_verified"],
         }
     finally:
@@ -88,7 +115,10 @@ def main() -> None:
     assert res["congestion_relief_prb_pct"] > 10.0, "Insufficient PRB congestion relief"
     assert res["hrllc_latency_after_ms"] < res["hrllc_latency_before_ms"], "HRLLC latency did not improve"
     assert res["energy_savings_pct"] >= args.min_energy_savings, "Energy savings below threshold"
+    assert res["isac_accuracy_after_cm"] < 5.0 < res["isac_accuracy_before_cm"], "ISAC beam recovery failed"
+    assert res["mobility_ho_fail_after_pct"] < 2.0 < res["mobility_ho_fail_before_pct"], "Mobility HO tuning failed"
     assert res["wg11_jamming_quarantined"] is True, "WG11 failed to quarantine jammed node"
+    assert res["e2ap_wire_verified"] is True, "E2AP wire framing round-trip failed"
     assert res["audit_integrity_verified"] is True, "Control audit hash integrity failed"
 
 

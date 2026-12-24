@@ -9,7 +9,7 @@
 
 ---
 
-## Architecture (`openran-6g v1.0.0`)
+## Architecture (`openran-6g v1.1.0`)
 
 `openran-6g` implements an end-to-end, standards-aligned 6G Open RAN control plane using only the Python standard library (`sqlite3`, `http.server`, `hashlib`, `dataclasses`):
 
@@ -45,8 +45,8 @@ flowchart TB
 
 | Layer | O-RAN / 3GPP Alignment | Modules |
 | :--- | :--- | :--- |
-| **E2 Interface & RNIB** | E2AP / E2SM-KPM v3 / E2SM-RC, FR1/FR3/Sub-THz E2 Nodes, SQLite SDL | [`openran/models.py`](openran/models.py), [`openran/sdl.py`](openran/sdl.py), [`openran/e2.py`](openran/e2.py) |
-| **Near-RT RIC & xApps** | WG3 Conflict Mitigation, Traffic Steering, HRLLC Slice SLA, Energy Sleep, RF Anomaly | [`openran/near_rt_ric.py`](openran/near_rt_ric.py), [`openran/xapps.py`](openran/xapps.py) |
+| **E2 Interface, Codec & RNIB** | E2AP v3.0 binary wire codec (CRC32 + WG11 HMAC), E2SM-KPM v3 / E2SM-RC / Rel-20 ISAC, SQLite SDL | [`openran/models.py`](openran/models.py), [`openran/sdl.py`](openran/sdl.py), [`openran/e2.py`](openran/e2.py), [`openran/e2ap_codec.py`](openran/e2ap_codec.py) |
+| **Near-RT RIC & 6 xApps** | WG3 Conflict Mitigation, Traffic Steering, HRLLC Slice SLA, Rel-20 ISAC Sensing, Mobility Handover, Energy Sleep, RF Anomaly | [`openran/near_rt_ric.py`](openran/near_rt_ric.py), [`openran/xapps.py`](openran/xapps.py) |
 | **WG11 Zero-Trust Security** | RBAC xApp scopes, zero-blackout guardrails, SHA-256 tamper-evident control ledger | [`openran/security_wg11.py`](openran/security_wg11.py) |
 | **SMO & Non-RT RIC** | A1 Policy schemas (`ORAN_TrafficSteering`, `ORAN_EnergySaving`, `ORAN_SliceSLA`), O1 FCAPS, O2 O-Cloud AI-RAN GPU scheduler | [`openran/smo.py`](openran/smo.py), [`openran/rapps.py`](openran/rapps.py) |
 | **Control Plane API & UI** | REST Control Plane, Glass-Box RIC Console (`/`), Prometheus `/metrics`, Docker lab | [`openran/api.py`](openran/api.py), [`openran/console.html`](openran/console.html), [`openran/cli.py`](openran/cli.py) |
@@ -68,10 +68,10 @@ docker compose up --build
 
 | Interface | Endpoints |
 | :--- | :--- |
-| **A1 (Non-RT → Near-RT)** | `GET /a1-p/policytypes`, `GET /a1-p/policies`, `POST /a1-p/policies` |
-| **E2 (Near-RT ↔ E2 Nodes)** | `GET /e2/nodes`, `GET /e2/indications`, `POST /e2/scenario` |
+| **A1 (Non-RT → Near-RT)** | `GET /a1-p/policytypes`, `GET`/`POST /a1-p/policies`, `GET`/`PUT`/`DELETE /a1-p/policies/{id}` |
+| **E2 (Near-RT ↔ E2 Nodes)** | `GET /e2/nodes`, `GET /e2/indications`, `POST /e2/scenario`, `POST /e2/codec/roundtrip` |
 | **O1 (FCAPS)** | `GET /o1/kpm`, `GET /o1/alarms` |
-| **O2 (O-Cloud / AI-RAN)** | `GET /o2/ocloud` |
+| **O2 (O-Cloud / AI-RAN)** | `GET /o2/ocloud`, `POST /o2/ocloud/scale` |
 | **RIC & WG11 Audit** | `GET /ric/xapps`, `GET /ric/controls`, `GET /ric/conflicts`, `POST /ric/loop/tick`, `GET /ric/audit` |
 | **Observability & UI** | `GET /` (Glass-Box RIC Console), `GET /health`, `GET /metrics` (Prometheus 0.0.4) |
 
