@@ -1,3 +1,82 @@
+# 6G Open RAN OSS Reference Stack (`openran-6g`) & Wireless Research Guide
+
+[![CI](https://github.com/nbajpai-code/6g/actions/workflows/ci.yml/badge.svg)](https://github.com/nbajpai-code/6g/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/nbajpai-code/6g?sort=semver)](https://github.com/nbajpai-code/6g/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB.svg)](pyproject.toml)
+
+> **Industry-standard, zero-dependency Python 6G Open RAN (O-RAN Alliance WG1–WG11 / 3GPP Rel-19 & Rel-20 / AI-RAN Alliance) OSS Reference Stack** — plus the curated 6G IMT-2030 research compendium below.
+
+---
+
+## Architecture (`openran-6g v1.0.0`)
+
+`openran-6g` implements an end-to-end, standards-aligned 6G Open RAN control plane using only the Python standard library (`sqlite3`, `http.server`, `hashlib`, `dataclasses`):
+
+```mermaid
+flowchart TB
+    subgraph SMO["SMO & Non-RT RIC (> 1 s loop — O-RAN WG2)"]
+        RAPP1["EnergySavingRApp<br/>(A1 Policy Orchestration)"]
+        RAPP2["AiRanGpuSchedulerRApp<br/>(AI-RAN O2 GPU Reallocation)"]
+    end
+
+    subgraph NRT["Near-RT RIC (10 ms – 1 s loop — O-RAN WG3)"]
+        X1["TrafficSteeringXApp"]
+        X2["SliceSlaXApp (HRLLC < 1 ms)"]
+        X3["EnergySleepXApp"]
+        X4["AnomalySecurityXApp (WG11)"]
+        CM["ConflictMitigator + WG11 Zero-Trust Guardrails"]
+        SDL[("Shared Data Layer (SDL / RNIB)<br/>SQLite + SHA-256 Audit Ledger")]
+    end
+
+    subgraph RAN["Disaggregated 6G E2 Nodes (O-CU / O-DU / O-RU — FR1, FR3, Sub-THz)"]
+        E2A["E2-GNB-FR1-01 (3.5 GHz)"]
+        E2B["E2-GNB-FR3-02 (12 GHz Centimetric)"]
+        E2C["E2-GNB-THZ-03 (140 GHz Sub-THz)"]
+    end
+
+    SMO -- "A1 Policy & Enrichment" --> NRT
+    SMO -- "O1 FCAPS (KPM / Alarms)" --> RAN
+    SMO -- "O2 O-Cloud (AI-RAN GPU Pool)" --> RAN
+    NRT -- "E2AP / E2SM-KPM & E2SM-RC" --> RAN
+```
+
+### Standards Coverage
+
+| Layer | O-RAN / 3GPP Alignment | Modules |
+| :--- | :--- | :--- |
+| **E2 Interface & RNIB** | E2AP / E2SM-KPM v3 / E2SM-RC, FR1/FR3/Sub-THz E2 Nodes, SQLite SDL | [`openran/models.py`](openran/models.py), [`openran/sdl.py`](openran/sdl.py), [`openran/e2.py`](openran/e2.py) |
+| **Near-RT RIC & xApps** | WG3 Conflict Mitigation, Traffic Steering, HRLLC Slice SLA, Energy Sleep, RF Anomaly | [`openran/near_rt_ric.py`](openran/near_rt_ric.py), [`openran/xapps.py`](openran/xapps.py) |
+| **WG11 Zero-Trust Security** | RBAC xApp scopes, zero-blackout guardrails, SHA-256 tamper-evident control ledger | [`openran/security_wg11.py`](openran/security_wg11.py) |
+| **SMO & Non-RT RIC** | A1 Policy schemas (`ORAN_TrafficSteering`, `ORAN_EnergySaving`, `ORAN_SliceSLA`), O1 FCAPS, O2 O-Cloud AI-RAN GPU scheduler | [`openran/smo.py`](openran/smo.py), [`openran/rapps.py`](openran/rapps.py) |
+| **Control Plane API & UI** | REST Control Plane, Glass-Box RIC Console (`/`), Prometheus `/metrics`, Docker lab | [`openran/api.py`](openran/api.py), [`openran/console.html`](openran/console.html), [`openran/cli.py`](openran/cli.py) |
+
+### 30-Second Quickstart
+
+```bash
+# 1. Run the deterministic 4-scenario 6G Open RAN RIC benchmark
+PYTHONPATH=. python3 benchmarks/run_ric_benchmark.py --min-energy-savings 20
+
+# 2. Launch the O-RAN Control Plane API & Glass-Box RIC Console on :8080
+PYTHONPATH=. python3 -m openran.cli serve --host 127.0.0.1 --port 8080
+
+# 3. Or launch the containerized lab via Docker Compose
+docker compose up --build
+```
+
+### Control Plane REST Endpoints
+
+| Interface | Endpoints |
+| :--- | :--- |
+| **A1 (Non-RT → Near-RT)** | `GET /a1-p/policytypes`, `GET /a1-p/policies`, `POST /a1-p/policies` |
+| **E2 (Near-RT ↔ E2 Nodes)** | `GET /e2/nodes`, `GET /e2/indications`, `POST /e2/scenario` |
+| **O1 (FCAPS)** | `GET /o1/kpm`, `GET /o1/alarms` |
+| **O2 (O-Cloud / AI-RAN)** | `GET /o2/ocloud` |
+| **RIC & WG11 Audit** | `GET /ric/xapps`, `GET /ric/controls`, `GET /ric/conflicts`, `POST /ric/loop/tick`, `GET /ric/audit` |
+| **Observability & UI** | `GET /` (Glass-Box RIC Console), `GET /health`, `GET /metrics` (Prometheus 0.0.4) |
+
+---
+
 # 6G Wireless Technology - Comprehensive Reference Guide
 
 > A curated collection of 6G research resources, standards, GitHub repositories, academic papers, and industry initiatives for the next generation of wireless communication (IMT-2030).

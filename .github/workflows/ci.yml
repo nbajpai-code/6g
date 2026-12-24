@@ -25,3 +25,7 @@ jobs:
         run: bandit -r openran -ll -s B310,B608 -q
       - name: Run pytest suite
         run: PYTHONPATH=. pytest -v
+      - name: Run 6G Open RAN RIC benchmark gates
+        run: PYTHONPATH=. python benchmarks/run_ric_benchmark.py --min-energy-savings 20
+      - name: Validate Docker Compose lab config
+        run: docker compose config --quiet

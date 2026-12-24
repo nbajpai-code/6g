@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>6G Open RAN (O-RAN) Glass-Box RIC Console</title>
+  <style>
+    :root { --bg:#0d1117; --card:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --ok:#3fb950; --warn:#d29922; --danger:#f85149; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif; background:var(--bg); color:var(--text); }
+    header { padding:16px 24px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; padding:20px 24px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; }
+    h1 { font-size:20px; margin:0; } h2 { font-size:15px; margin:0 0 10px; color:var(--accent); }
+    button { background:#21262d; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:8px 12px; cursor:pointer; font-weight:600; }
+    button:hover { border-color:var(--accent); }
+    button.primary { background:#1f6feb; border-color:#1f6feb; }
+    .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+    .active { background:rgba(63,185,80,.2); color:var(--ok); }
+    .sleep { background:rgba(210,153,34,.2); color:var(--warn); }
+    .quarantined { background:rgba(248,81,73,.2); color:var(--danger); }
+    .row { border-top:1px solid var(--border); padding:8px 0; font-size:13px; }
+    .hash { font-family:monospace; font-size:11px; color:var(--muted); word-break:break-all; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>📡 6G Open RAN (O-RAN Alliance) Glass-Box RIC Console</h1>
+      <div style="color:var(--muted);font-size:13px">SMO / Non-RT RIC (A1/O1/O2) · Near-RT RIC (E2AP/KPM/RC + WG11 Zero-Trust) · AI-RAN GPU Co-Scheduling</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button onclick="trigger('normal')">Normal</button>
+      <button onclick="trigger('traffic_surge')">Traffic Surge</button>
+      <button onclick="trigger('hrllc_burst')">6G HRLLC Burst</button>
+      <button onclick="trigger('energy_valley')">Energy Valley</button>
+      <button onclick="trigger('rf_jamming')">RF Jamming (WG11)</button>
+      <button class="primary" onclick="runTick()">▶ Run RIC Loop Tick</button>
+    </div>
+  </header>
+  <div class="grid">
+    <div class="card"><h2>O1 FCAPS & 6G KPIs</h2><div id="o1">Loading...</div></div>
+    <div class="card"><h2>O2 O-Cloud (AI-RAN GPU Pool)</h2><div id="o2">Loading...</div></div>
+    <div class="card"><h2>E2 Disaggregated RAN Nodes (7.2x)</h2><div id="nodes">Loading...</div></div>
+    <div class="card"><h2>O1 Fault Alarms</h2><div id="alarms">Loading...</div></div>
+  </div>
+  <div style="padding:0 24px 24px">
+    <div class="card"><h2>E2SM-RC Control Audit Ledger (SHA-256)</h2><div id="controls">Loading...</div></div>
+  </div>
+  <script>
+    async function refresh() {
+      const [o1, o2, nodes, alarms, controls] = await Promise.all([
+        fetch('/o1/kpm').then(r=>r.json()),
+        fetch('/o2/ocloud').then(r=>r.json()),
+        fetch('/e2/nodes').then(r=>r.json()),
+        fetch('/o1/alarms').then(r=>r.json()),
+        fetch('/ric/controls').then(r=>r.json()),
+      ]);
+      document.getElementById('o1').innerHTML = `Scenario: <strong>${nodes.scenario}</strong><br/>Avg PRB: <strong>${o1.avg_prb_pct ?? 0}%</strong><br/>HRLLC Latency: <strong>${o1.avg_hrllc_latency_ms ?? 0} ms</strong><br/>RAN Power: <strong>${o1.instant_ran_power_watts ?? 0} W</strong>`;
+      document.getElementById('o2').innerHTML = `Total GPU: <strong>${o2.total_gpu_units}</strong><br/>RAN Baseband GPU: <strong>${o2.ran_allocated_gpu}</strong><br/>AI Inference GPU: <strong>${o2.ai_workload_gpu}</strong><br/>Utilization: <strong>${o2.gpu_utilization_pct}%</strong>`;
+      document.getElementById('nodes').innerHTML = (nodes.nodes||[]).map(n=>`<div class="row"><strong>${n.node_id}</strong> (${n.band} ${n.freq_ghz} GHz) <span class="pill ${n.state}">${n.state}</span></div>`).join('');
+      document.getElementById('alarms').innerHTML = (alarms.alarms||[]).slice(0,6).map(a=>`<div class="row"><strong>[${a.severity}]</strong> ${a.alarm_type}: ${a.description}</div>`).join('') || 'No active alarms.';
+      document.getElementById('controls').innerHTML = (controls.controls||[]).slice(0,10).map(c=>`<div class="row"><strong>${c.xapp_name}</strong> → <code>${c.action_type}</code> on <code>${c.node_id}</code> [<strong>${c.status}</strong>] — ${c.reason}<div class="hash">SHA-256: ${c.sha256_hash}</div></div>`).join('') || 'Click "Run RIC Loop Tick" to execute the O-RAN control loop.';
+    }
+    async function trigger(scenario) {
+      await fetch('/e2/scenario', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({scenario})});
+      await runTick();
+    }
+    async function runTick() {
+      await fetch('/ric/loop/tick', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+      await refresh();
+    }
+    refresh();
+  </script>
+</body>
+</html>
