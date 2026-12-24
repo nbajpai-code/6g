@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openran-6g"
+version = "1.0.0"
+description = "Industry-standard 6G Open RAN (O-RAN Alliance WG1-WG11 / 3GPP Rel-19/20 / AI-RAN) OSS Reference Stack: SMO, Non-RT RIC, Near-RT RIC, xApps/rApps, E2/A1/O1/O2, and WG11 Zero-Trust."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+authors = [{name = "Niraj Bajpai"}]
+keywords = ["6g", "open-ran", "o-ran", "ai-ran", "ric", "xapp", "rapp", "telecom", "3gpp"]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4.0", "build>=1.0.0", "ruff>=0.4.0", "bandit>=1.7.0"]
+
+[project.scripts]
+openran-6g = "openran.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/nbajpai-code/6g"
+Repository = "https://github.com/nbajpai-code/6g"
+Changelog = "https://github.com/nbajpai-code/6g/blob/master/CHANGELOG.md"
+
+[tool.setuptools.packages.find]
+include = ["openran*", "benchmarks*"]
+
+[tool.setuptools.package-data]
+openran = ["console.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
