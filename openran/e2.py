@@ -69,6 +69,7 @@ class E2NodeSimulator:
         if clean not in valid:
             raise ValueError(f"Unknown scenario '{scenario}'. Valid: {sorted(valid)}")
         self._scenario = clean
+        self._prb_offsets.clear()
         return self._scenario
 
     @property
