@@ -29,6 +29,8 @@ DEFAULT_XAPP_CAPABILITIES: Dict[str, Set[str]] = {
     "SliceSlaXApp": {"CONTROL_PRB_QUOTA", "CONTROL_CELL_WAKE"},
     "EnergySleepXApp": {"CONTROL_CELL_SLEEP", "CONTROL_CELL_WAKE"},
     "AnomalySecurityXApp": {"CONTROL_QUARANTINE_NODE", "CONTROL_BEAM_STEER"},
+    "IsacSensingXApp": {"CONTROL_BEAM_STEER", "CONTROL_PRB_QUOTA"},
+    "MobilityHandoverXApp": {"CONTROL_HANDOVER", "CONTROL_BEAM_STEER"},
 }
 
 

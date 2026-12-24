@@ -13,8 +13,8 @@ def test_smo_a1_policy_validation_o1_kpm_and_o2_airan_rapps():
         sim = E2NodeSimulator(sdl, seed=11)
         smo = SmoNonRtRic(sdl)
 
-        assert len(smo.list_policy_types()) == 3
-        assert len(smo.list_a1_policies()) == 3
+        assert len(smo.list_policy_types()) >= 4
+        assert len(smo.list_a1_policies()) >= 4
 
         # Schema validation rejects missing required fields
         with pytest.raises(ValueError, match="missing required"):

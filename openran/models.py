@@ -44,6 +44,16 @@ A1_POLICY_TYPES: Dict[str, Dict[str, Any]] = {
             "isac_min_prb_pct": 15.0,
         },
     },
+    "ORAN_IsacSensing_6G_1.0": {
+        "policy_type_id": "ORAN_IsacSensing_6G_1.0",
+        "title": "3GPP Rel-20 6G ISAC Sensing & Beam Protection Policy",
+        "required_fields": ["max_sensing_error_cm", "beam_resteer_enabled"],
+        "defaults": {
+            "max_sensing_error_cm": 5.0,
+            "beam_resteer_enabled": 1.0,
+            "sensing_mode": "monostatic",
+        },
+    },
 }
 
 # Standard O-RAN WG3 E2SM-RC Control Styles
@@ -99,6 +109,8 @@ class CellMetricsKPM:
     isac_sensing_accuracy_cm: float  # Integrated Sensing & Comm accuracy (cm)
     sinr_db: float                   # Signal-to-Interference-plus-Noise Ratio (dB)
     handover_failure_rate_pct: float = 0.5
+    isac_rcs_dbm2: float = -12.0     # 3GPP Rel-20 ISAC Radar Cross Section (dBsm)
+    isac_target_velocity_mps: float = 0.0  # ISAC Doppler target velocity (m/s)
     slice_prb_usage: Dict[str, float] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:

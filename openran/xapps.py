@@ -227,3 +227,107 @@ class AnomalySecurityXApp:
                     )
                 )
         return actions, alarms
+
+
+class IsacSensingXApp:
+    """3GPP Rel-20 6G ISAC radar-sensing obstruction detector & Sub-THz beam re-steering xApp."""
+
+    name = "IsacSensingXApp"
+    priority = 80
+
+    def evaluate(
+        self, kpms: List[CellMetricsKPM], nodes: List[E2Node], policies: List[A1Policy]
+    ) -> Tuple[List[E2ControlAction], List[O1Alarm]]:
+        stmt = _latest_policy_stmt(
+            policies,
+            "ORAN_IsacSensing_6G_1.0",
+            {"max_sensing_error_cm": 5.0, "beam_resteer_enabled": 1.0},
+        )
+        max_err_cm = stmt["max_sensing_error_cm"]
+        if stmt.get("beam_resteer_enabled", 1.0) <= 0.0:
+            return [], []
+
+        node_map = {n.node_id: n for n in nodes}
+        actions: List[E2ControlAction] = []
+        alarms: List[O1Alarm] = []
+
+        for kpm in kpms:
+            node = node_map.get(kpm.node_id)
+            if not node or node.state != "active" or node.band != "SubTHz":
+                continue
+            if kpm.isac_sensing_accuracy_cm > max_err_cm:
+                actions.append(
+                    E2ControlAction(
+                        control_id=f"RC-ISAC-{uuid.uuid4().hex[:6].upper()}",
+                        xapp_name=self.name,
+                        node_id=kpm.node_id,
+                        cell_id=kpm.cell_id,
+                        action_type="CONTROL_BEAM_STEER",
+                        parameters={
+                            "beam_azimuth_delta_deg": 18.0,
+                            "beam_elevation_delta_deg": 4.5,
+                            "sensing_mode": "monostatic",
+                            "detected_rcs_dbm2": kpm.isac_rcs_dbm2,
+                            "target_velocity_mps": kpm.isac_target_velocity_mps,
+                        },
+                        priority=self.priority,
+                        reason=(
+                            f"3GPP Rel-20 ISAC accuracy degraded to {kpm.isac_sensing_accuracy_cm:.1f}cm "
+                            f"(> {max_err_cm:.1f}cm, RCS={kpm.isac_rcs_dbm2:.1f}dBsm); re-steering Sub-THz beam."
+                        ),
+                    )
+                )
+                alarms.append(
+                    O1Alarm(
+                        alarm_id=f"ALM-ISAC-{uuid.uuid4().hex[:6].upper()}",
+                        source_node_id=kpm.node_id,
+                        severity="MINOR",
+                        alarm_type="ISAC_BEAM_OBSTRUCTION",
+                        description=(
+                            f"ISAC obstruction detected on {kpm.cell_id} "
+                            f"(accuracy {kpm.isac_sensing_accuracy_cm:.1f} cm, velocity {kpm.isac_target_velocity_mps:.1f} m/s)."
+                        ),
+                    )
+                )
+        return actions, alarms
+
+
+class MobilityHandoverXApp:
+    """High-velocity UE mobility optimizer tuning A3 offset / TTT when HO failures spike without jamming."""
+
+    name = "MobilityHandoverXApp"
+    priority = 65
+
+    def evaluate(
+        self, kpms: List[CellMetricsKPM], nodes: List[E2Node], policies: List[A1Policy]
+    ) -> Tuple[List[E2ControlAction], List[O1Alarm]]:
+        node_map = {n.node_id: n for n in nodes}
+        actions: List[E2ControlAction] = []
+
+        for kpm in kpms:
+            node = node_map.get(kpm.node_id)
+            if not node or node.state != "active":
+                continue
+            # Positive SINR separates real high-speed mobility HO drops from WG11 RF jamming
+            if kpm.handover_failure_rate_pct >= 5.0 and kpm.sinr_db >= 5.0:
+                actions.append(
+                    E2ControlAction(
+                        control_id=f"RC-MOB-{uuid.uuid4().hex[:6].upper()}",
+                        xapp_name=self.name,
+                        node_id=kpm.node_id,
+                        cell_id=kpm.cell_id,
+                        action_type="CONTROL_HANDOVER",
+                        parameters={
+                            "offload_prb_pct": 0.0,
+                            "a3_offset_db": -1.5,
+                            "time_to_trigger_ms": 40,
+                            "estimated_ue_velocity_mps": kpm.isac_target_velocity_mps,
+                        },
+                        priority=self.priority,
+                        reason=(
+                            f"HO failure rate {kpm.handover_failure_rate_pct:.1f}% at healthy SINR {kpm.sinr_db:.1f}dB; "
+                            f"tuning A3 offset=-1.5dB / TTT=40ms."
+                        ),
+                    )
+                )
+        return actions, []
