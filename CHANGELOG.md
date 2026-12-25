@@ -3,6 +3,12 @@
 All notable changes to **6G Open RAN OSS Stack (`openran-6g`)** are documented in this file.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-25
+
+### Added
+- **6G Sub-THz Propagation & Molecular Absorption Link Budget Engine (`openran/thz_channel.py`, #20):** Models 100–300 GHz FSPL, 183 GHz H2O resonance attenuation, ultra-massive MIMO array gains, SNR, and Shannon throughput in Gbps.
+- **O-RAN Non-RT RIC R1 rApp Conflict Mitigation Engine (`openran/rapp_conflict.py`, #21):** Detects direct parameter divergence and indirect energy-vs-QoS/mobility conflicts across concurrent rApps with SMO priority resolution and SHA-256 audit digests.
+
 ## [1.2.0] - 2026-12-25
 
 ### Added
