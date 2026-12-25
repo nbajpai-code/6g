@@ -30,8 +30,11 @@ from openran.e2ap_codec import (
     encode_e2ap_pdu,
 )
 from openran.near_rt_ric import NearRtRic
+from openran.ntn_xapp import NtnBeamHandoverXApp, NtnSatelliteLink, sample_ntn_pass
+from openran.openapi import build_oran_openapi_spec
 from openran.sdl import SharedDataLayer
 from openran.smo import SmoNonRtRic
+from openran.wg11_audit import generate_wg11_compliance_report
 
 CONSOLE_HTML_PATH = Path(__file__).resolve().parent / "console.html"
 
@@ -112,6 +115,20 @@ class OpenRanApp:
                     int(HTTPStatus.OK),
                     "text/plain; version=0.0.4; charset=utf-8",
                     self._prometheus_metrics(),
+                )
+
+            if path == "/openapi.json":
+                return (
+                    int(HTTPStatus.OK),
+                    "application/json; charset=utf-8",
+                    build_oran_openapi_spec(),
+                )
+
+            if path == "/wg11/compliance":
+                return (
+                    int(HTTPStatus.OK),
+                    "application/json; charset=utf-8",
+                    generate_wg11_compliance_report(self.sdl, self.smo),
                 )
 
             if path == "/a1-p/policytypes":
@@ -225,6 +242,31 @@ class OpenRanApp:
                         "wire_bytes": len(wire),
                         "wg11_hmac_signed": secret_str is not None,
                         "decoded_pdu": decoded,
+                    },
+                )
+
+            if path == "/ntn/evaluate":
+                raw_links = payload.get("links")
+                if raw_links is None:
+                    links = sample_ntn_pass()
+                elif isinstance(raw_links, list) and raw_links:
+                    try:
+                        links = [NtnSatelliteLink(**item) for item in raw_links]
+                    except TypeError as exc:
+                        return int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": str(exc)}
+                else:
+                    return int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": "Field 'links' must be a non-empty list."}
+                xapp = NtnBeamHandoverXApp()
+                actions, alarms, telemetry = xapp.evaluate_ntn_links(links)
+                return (
+                    int(HTTPStatus.OK),
+                    "application/json; charset=utf-8",
+                    {
+                        "xapp": xapp.name,
+                        "links_evaluated": len(telemetry),
+                        "actions": [a.to_dict() for a in actions],
+                        "alarms": [al.to_dict() for al in alarms],
+                        "telemetry": telemetry,
                     },
                 )
 

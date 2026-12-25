@@ -24,6 +24,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_serve.add_argument("--db", default="openran_6g.db")
 
     sub.add_parser("benchmark", help="Run the deterministic 6G Open RAN RIC benchmark suite")
+    sub.add_parser("ntn-sim", help="Run 3GPP Rel-20 NTN LEO satellite beam-handover simulation")
+    p_comp = sub.add_parser("compliance", help="Export SHA-256 signed O-RAN WG11 compliance report")
+    p_comp.add_argument("--db", default=":memory:")
 
     args = parser.parse_args(argv)
     if args.command == "serve":
@@ -43,6 +46,39 @@ def main(argv: Optional[List[str]] = None) -> int:
         from benchmarks.run_ric_benchmark import run_benchmark
 
         print(json.dumps(run_benchmark(), indent=2))
+        return 0
+
+    if args.command == "ntn-sim":
+        from openran.ntn_xapp import NtnBeamHandoverXApp, sample_ntn_pass
+
+        xapp = NtnBeamHandoverXApp()
+        actions, alarms, telemetry = xapp.evaluate_ntn_links(sample_ntn_pass())
+        print(
+            json.dumps(
+                {
+                    "xapp": xapp.name,
+                    "actions": [a.to_dict() for a in actions],
+                    "alarms": [al.to_dict() for al in alarms],
+                    "telemetry": telemetry,
+                },
+                indent=2,
+            )
+        )
+        return 0
+
+    if args.command == "compliance":
+        from openran.e2 import E2NodeSimulator
+        from openran.sdl import SharedDataLayer
+        from openran.smo import SmoNonRtRic
+        from openran.wg11_audit import generate_wg11_compliance_report
+
+        sdl = SharedDataLayer(args.db)
+        try:
+            E2NodeSimulator(sdl)
+            smo = SmoNonRtRic(sdl)
+            print(json.dumps(generate_wg11_compliance_report(sdl, smo), indent=2))
+        finally:
+            sdl.close()
         return 0
 
     parser.print_help()

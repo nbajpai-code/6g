@@ -3,6 +3,13 @@
 All notable changes to **6G Open RAN OSS Stack (`openran-6g`)** are documented in this file.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-25
+
+### Added
+- **3GPP Rel-20 NTN LEO Satellite Beam-Handover & Doppler xApp (`openran/ntn_xapp.py`, `POST /ntn/evaluate`, `openran-6g ntn-sim`, #17):** Models LEO slant-range, propagation RTT, Ka/S-band Doppler pre-compensation, elevation-triggered conditional beam handovers (`CONTROL_NTN_BEAM_HANDOVER`), and O1 blackout-risk alarms.
+- **OpenAPI 3.1.0 Spec & WG11 Zero-Trust Compliance Auditor (`openran/openapi.py`, `openran/wg11_audit.py`, `GET /openapi.json`, `GET /wg11/compliance`, `openran-6g compliance`, #18):** Machine-readable OpenAPI 3.1.0 schema and SHA-256 signed WG11 compliance reports verifying control hash-chain integrity, zero-blackout sector coverage, and RF-jamming quarantine posture.
+- **9-Gate RIC Benchmark (`benchmarks/run_ric_benchmark.py`):** Extended deterministic benchmark with NTN LEO handover/Doppler and WG11 compliance attestation gates.
+
 ## [1.1.0] - 2026-12-24
 
 ### Added
