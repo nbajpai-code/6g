@@ -17,8 +17,10 @@ from typing import Any, Dict
 from openran.e2 import E2NodeSimulator
 from openran.e2ap_codec import build_e2_setup_pdu, decode_e2ap_pdu, encode_e2ap_pdu
 from openran.near_rt_ric import NearRtRic
+from openran.ntn_xapp import NtnBeamHandoverXApp, sample_ntn_pass
 from openran.sdl import SharedDataLayer
 from openran.smo import SmoNonRtRic
+from openran.wg11_audit import generate_wg11_compliance_report
 
 
 def run_benchmark() -> Dict[str, Any]:
@@ -87,6 +89,17 @@ def run_benchmark() -> Dict[str, Any]:
         decoded = decode_e2ap_pdu(wire, shared_secret="benchmark-wg11-key")
         e2ap_wire_verified = decoded["message_type"] == "E2SetupRequest" and decoded["e2ap_version"] == "3.0"
 
+        # 8. 3GPP Rel-20 NTN LEO satellite beam handover & Doppler compensation
+        ntn_actions, _, _ = NtnBeamHandoverXApp().evaluate_ntn_links(sample_ntn_pass())
+        ntn_types = {a.action_type for a in ntn_actions}
+        ntn_handover_verified = (
+            "CONTROL_NTN_BEAM_HANDOVER" in ntn_types and "CONTROL_NTN_DOPPLER_COMP" in ntn_types
+        )
+
+        # 9. WG11 signed compliance attestation
+        wg11_report = generate_wg11_compliance_report(sdl, smo)
+        wg11_compliant = bool(wg11_report["overall_compliant"]) and len(wg11_report["attestation_sha256"]) == 64
+
         audit = sdl.verify_control_audit_integrity()
         return {
             "congestion_relief_prb_pct": congestion_relief_pct,
@@ -100,6 +113,8 @@ def run_benchmark() -> Dict[str, Any]:
             "mobility_ho_fail_after_pct": post_ho_fail,
             "wg11_jamming_quarantined": jamming_quarantined,
             "e2ap_wire_verified": e2ap_wire_verified,
+            "ntn_handover_verified": ntn_handover_verified,
+            "wg11_compliance_verified": wg11_compliant,
             "audit_integrity_verified": audit["integrity_verified"],
         }
     finally:
@@ -119,6 +134,8 @@ def main() -> None:
     assert res["mobility_ho_fail_after_pct"] < 2.0 < res["mobility_ho_fail_before_pct"], "Mobility HO tuning failed"
     assert res["wg11_jamming_quarantined"] is True, "WG11 failed to quarantine jammed node"
     assert res["e2ap_wire_verified"] is True, "E2AP wire framing round-trip failed"
+    assert res["ntn_handover_verified"] is True, "NTN LEO beam handover/Doppler check failed"
+    assert res["wg11_compliance_verified"] is True, "WG11 compliance attestation failed"
     assert res["audit_integrity_verified"] is True, "Control audit hash integrity failed"
 
 

@@ -1,3 +1,3 @@
-"""Single source of truth for openran-6g semantic version."""
+"""Single-source semantic version for the 6G Open RAN OSS Reference Stack."""
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
