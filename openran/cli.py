@@ -28,6 +28,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_comp = sub.add_parser("compliance", help="Export SHA-256 signed O-RAN WG11 compliance report")
     p_comp.add_argument("--db", default=":memory:")
 
+    p_ris = sub.add_parser("ris-opt", help="Run 6G Reconfigurable Intelligent Surface (RIS) link & phase optimizer")
+    p_ris.add_argument("--carrier-ghz", type=float, default=28.0)
+    p_ris.add_argument("--elements", type=int, default=256)
+    p_ris.add_argument("--phase-bits", type=int, default=2)
+    p_ris.add_argument("--active-gain-db", type=float, default=0.0)
+
+    p_sem = sub.add_parser("semantic-eval", help="Evaluate 6G AI-native semantic communication vs bit-level link")
+    p_sem.add_argument("--task", default="HOLOGRAPHIC_XR")
+    p_sem.add_argument("--snr-db", type=float, default=2.0)
+    p_sem.add_argument("--bandwidth-mhz", type=float, default=100.0)
+
     args = parser.parse_args(argv)
     if args.command == "serve":
         from openran.api import OpenRanServer
@@ -79,6 +90,35 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(generate_wg11_compliance_report(sdl, smo), indent=2))
         finally:
             sdl.close()
+        return 0
+
+    if args.command == "ris-opt":
+        from openran.ris_controller import evaluate_ris_link, synthesize_phase_profile
+
+        link = evaluate_ris_link(
+            carrier_ghz=args.carrier_ghz,
+            num_elements=args.elements,
+            phase_bits=args.phase_bits,
+            active_gain_db=args.active_gain_db,
+        )
+        profile = synthesize_phase_profile(
+            num_elements=args.elements,
+            incident_angle_deg=-20.0,
+            target_angle_deg=35.0,
+            phase_bits=args.phase_bits,
+        )
+        print(json.dumps({"link_report": link.to_dict(), "phase_profile": profile.to_dict()}, indent=2))
+        return 0
+
+    if args.command == "semantic-eval":
+        from openran.semantic_comm import evaluate_semantic_link
+
+        report = evaluate_semantic_link(
+            task_type=args.task,
+            snr_db=args.snr_db,
+            bandwidth_mhz=args.bandwidth_mhz,
+        )
+        print(json.dumps(report.to_dict(), indent=2))
         return 0
 
     parser.print_help()

@@ -50,5 +50,10 @@ def build_oran_openapi_spec(version: str = __version__) -> Dict[str, Any]:
             "/ric/audit": {"get": {"summary": "Verify SHA-256 hash chain over control actions", "responses": {"200": {"description": "Audit integrity"}}}},
             "/ntn/evaluate": {"post": {"summary": "Evaluate 3GPP Rel-20 NTN LEO satellite links for beam handover & Doppler compensation", "responses": {"200": {"description": "NTN control actions & link diagnostics"}}}},
             "/wg11/compliance": {"get": {"summary": "Generate SHA-256 signed O-RAN WG11 zero-trust security & compliance report", "responses": {"200": {"description": "Signed WG11 compliance report"}}}},
+            "/6g/ris/optimize": {"post": {"summary": "Optimize 6G Reconfigurable Intelligent Surface (RIS) cascaded link budget and phase-shift profile", "responses": {"200": {"description": "RIS link report & phase profile"}}}},
+            "/6g/semantic/evaluate": {"post": {"summary": "Evaluate 6G AI-native semantic communication vs traditional bit-level link", "responses": {"200": {"description": "Semantic link comparison report"}}}},
+            "/6g/thz/link-budget": {"post": {"summary": "Compute 6G sub-THz (100-300 GHz) molecular absorption & massive MIMO link budget", "responses": {"200": {"description": "Sub-THz link budget"}}}},
+            "/6g/energy/optimize": {"post": {"summary": "Optimize 6G AI-RAN cell sleep modes (SM1-SM4) and CO2 savings", "responses": {"200": {"description": "Hourly energy plan"}}}},
+            "/6g/isac/analyze": {"post": {"summary": "Analyze 6G ISAC radar range/velocity resolution, CRLB, and comm capacity", "responses": {"200": {"description": "ISAC link report"}}}},
         },
     }

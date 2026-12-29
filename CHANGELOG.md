@@ -3,6 +3,13 @@
 All notable changes to **6G Open RAN OSS Stack (`openran-6g`)** are documented in this file.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-29
+
+### Added
+- **6G Reconfigurable Intelligent Surface (RIS) Smart Radio Environment Optimizer (`openran/ris_controller.py`, `POST /6g/ris/optimize`, `openran-6g ris-opt`):** Models cascaded gNB–RIS–UE path loss with coherent $N^2$ array gain, discrete $b$-bit PIN/varactor phase quantization loss ($\operatorname{sinc}^2$ efficiency), progressive ULA phase-shift profile synthesis, active RIS amplification, and NLoS outage recovery gain.
+- **6G AI-Native Semantic Communications & Goal-Oriented Compression Engine (`openran/semantic_comm.py`, `POST /6g/semantic/evaluate`, `openran-6g semantic-eval`):** Models IMT-2030 task-oriented semantic compression (`HOLOGRAPHIC_XR`, `DIGITAL_TWIN_TELEMETRY`, `AUTONOMOUS_V2X`, `VOICE_NEURAL_CODEC`), low-SNR semantic cliff advantage over bit-level LDPC, E2E latency SLA checks, and automatic `PURE_SEMANTIC` / `HYBRID_SEMANTIC` / `BIT_LEVEL` mode selection.
+- **Unified 6G Control-Plane API & OpenAPI 3.1.0 Wiring (`openran/api.py`, `openran/openapi.py`):** Exposed `POST /6g/ris/optimize`, `POST /6g/semantic/evaluate`, `POST /6g/thz/link-budget`, `POST /6g/energy/optimize`, and `POST /6g/isac/analyze` with full OpenAPI 3.1.0 schema entries.
+
 ## [1.4.0] - 2026-12-25
 
 ### Added

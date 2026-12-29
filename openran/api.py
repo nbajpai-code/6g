@@ -29,11 +29,16 @@ from openran.e2ap_codec import (
     decode_e2ap_pdu,
     encode_e2ap_pdu,
 )
+from openran.energy_saver import optimize_cell_energy
+from openran.isac_radar import analyze_isac_link
 from openran.near_rt_ric import NearRtRic
 from openran.ntn_xapp import NtnBeamHandoverXApp, NtnSatelliteLink, sample_ntn_pass
 from openran.openapi import build_oran_openapi_spec
+from openran.ris_controller import evaluate_ris_link, synthesize_phase_profile
 from openran.sdl import SharedDataLayer
+from openran.semantic_comm import evaluate_semantic_link
 from openran.smo import SmoNonRtRic
+from openran.thz_channel import evaluate_thz_link_budget
 from openran.wg11_audit import generate_wg11_compliance_report
 
 CONSOLE_HTML_PATH = Path(__file__).resolve().parent / "console.html"
@@ -269,6 +274,95 @@ class OpenRanApp:
                         "telemetry": telemetry,
                     },
                 )
+
+            if path == "/6g/ris/optimize":
+                try:
+                    carrier_ghz = float(payload.get("carrier_ghz", 28.0))
+                    num_elements = int(payload.get("num_elements", 256))
+                    phase_bits = int(payload.get("phase_bits", 2))
+                    link = evaluate_ris_link(
+                        carrier_ghz=carrier_ghz,
+                        num_elements=num_elements,
+                        tx_ris_dist_m=float(payload.get("tx_ris_dist_m", 40.0)),
+                        ris_rx_dist_m=float(payload.get("ris_rx_dist_m", 25.0)),
+                        tx_power_dbm=float(payload.get("tx_power_dbm", 30.0)),
+                        bandwidth_mhz=float(payload.get("bandwidth_mhz", 400.0)),
+                        phase_bits=phase_bits,
+                        active_gain_db=float(payload.get("active_gain_db", 0.0)),
+                        direct_path_blocked_db=float(payload.get("direct_path_blocked_db", 35.0)),
+                    )
+                    profile = synthesize_phase_profile(
+                        num_elements=num_elements,
+                        incident_angle_deg=float(payload.get("incident_angle_deg", -20.0)),
+                        target_angle_deg=float(payload.get("target_angle_deg", 35.0)),
+                        phase_bits=phase_bits,
+                    )
+                except (TypeError, ValueError) as exc:
+                    return int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": str(exc)}
+                return (
+                    int(HTTPStatus.OK),
+                    "application/json; charset=utf-8",
+                    {"link_report": link.to_dict(), "phase_profile": profile.to_dict()},
+                )
+
+            if path == "/6g/semantic/evaluate":
+                try:
+                    report = evaluate_semantic_link(
+                        task_type=str(payload.get("task_type") or "HOLOGRAPHIC_XR"),
+                        snr_db=float(payload.get("snr_db", 2.0)),
+                        bandwidth_mhz=float(payload.get("bandwidth_mhz", 100.0)),
+                        max_latency_ms=float(payload.get("max_latency_ms", 5.0)),
+                        semantic_fidelity_target=float(payload.get("semantic_fidelity_target", 0.90)),
+                    )
+                except (TypeError, ValueError) as exc:
+                    return int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": str(exc)}
+                return int(HTTPStatus.OK), "application/json; charset=utf-8", report.to_dict()
+
+            if path == "/6g/thz/link-budget":
+                try:
+                    report = evaluate_thz_link_budget(
+                        freq_ghz=float(payload.get("freq_ghz", 140.0)),
+                        distance_m=float(payload.get("distance_m", 120.0)),
+                        bandwidth_ghz=float(payload.get("bandwidth_ghz", 4.0)),
+                        tx_power_dbm=float(payload.get("tx_power_dbm", 20.0)),
+                        tx_antenna_elements=int(payload.get("tx_antenna_elements", 256)),
+                        rx_antenna_elements=int(payload.get("rx_antenna_elements", 64)),
+                        humidity_pct=float(payload.get("humidity_pct", 50.0)),
+                    )
+                except (TypeError, ValueError) as exc:
+                    return int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": str(exc)}
+                return int(HTTPStatus.OK), "application/json; charset=utf-8", report
+
+            if path == "/6g/energy/optimize":
+                loads = payload.get("hourly_prb_loads")
+                if loads is None:
+                    loads = [0.02, 0.05, 0.15, 0.45, 0.75, 0.08]
+                if not isinstance(loads, list):
+                    return int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": "Field 'hourly_prb_loads' must be a list."}
+                try:
+                    plan = optimize_cell_energy(
+                        cell_id=str(payload.get("cell_id") or "CELL-6G-FR3-01"),
+                        hourly_prb_loads=[float(x) for x in loads],
+                        peak_power_kw=float(payload.get("peak_power_kw", 1.8)),
+                        max_wakeup_ms=float(payload.get("max_wakeup_ms", 10.0)),
+                        grid_kg_co2_per_kwh=float(payload.get("grid_kg_co2_per_kwh", 0.38)),
+                    )
+                except (TypeError, ValueError) as exc:
+                    return int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": str(exc)}
+                return int(HTTPStatus.OK), "application/json; charset=utf-8", plan.to_dict()
+
+            if path == "/6g/isac/analyze":
+                try:
+                    report = analyze_isac_link(
+                        carrier_ghz=float(payload.get("carrier_ghz", 140.0)),
+                        bandwidth_mhz=float(payload.get("bandwidth_mhz", 2000.0)),
+                        cpi_ms=float(payload.get("cpi_ms", 10.0)),
+                        snr_db=float(payload.get("snr_db", 15.0)),
+                        sensing_duty_ratio=float(payload.get("sensing_duty_ratio", 0.25)),
+                    )
+                except (TypeError, ValueError) as exc:
+                    return int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": str(exc)}
+                return int(HTTPStatus.OK), "application/json; charset=utf-8", report.to_dict()
 
             return int(HTTPStatus.NOT_FOUND), "application/json; charset=utf-8", {"error": f"Route '{path}' not found."}
 
