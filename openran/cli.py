@@ -39,6 +39,19 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_sem.add_argument("--snr-db", type=float, default=2.0)
     p_sem.add_argument("--bandwidth-mhz", type=float, default=100.0)
 
+    p_cf = sub.add_parser("cf-mimo-eval", help="Evaluate 6G Cell-Free Massive MIMO user-centric cluster & fronthaul")
+    p_cf.add_argument("--carrier-ghz", type=float, default=12.0)
+    p_cf.add_argument("--aps", type=int, default=16)
+    p_cf.add_argument("--ues", type=int, default=12)
+    p_cf.add_argument("--cluster-k", type=int, default=4)
+    p_cf.add_argument("--scheme", default="L_MMSE")
+
+    p_pqc = sub.add_parser("pqc-assess", help="Assess 6G NIST PQC (ML-KEM/ML-DSA) readiness on O-RAN WG11 interfaces")
+    p_pqc.add_argument("--interface", default="E2")
+    p_pqc.add_argument("--kem", default="X25519+ML-KEM-768")
+    p_pqc.add_argument("--sig", default="ML-DSA-65")
+    p_pqc.add_argument("--mtu", type=int, default=1500)
+
     args = parser.parse_args(argv)
     if args.command == "serve":
         from openran.api import OpenRanServer
@@ -117,6 +130,31 @@ def main(argv: Optional[List[str]] = None) -> int:
             task_type=args.task,
             snr_db=args.snr_db,
             bandwidth_mhz=args.bandwidth_mhz,
+        )
+        print(json.dumps(report.to_dict(), indent=2))
+        return 0
+
+    if args.command == "cf-mimo-eval":
+        from openran.cell_free_mimo import evaluate_cell_free_mimo
+
+        report = evaluate_cell_free_mimo(
+            carrier_ghz=args.carrier_ghz,
+            num_aps=args.aps,
+            num_ues=args.ues,
+            cluster_size_k=args.cluster_k,
+            combining_scheme=args.scheme,
+        )
+        print(json.dumps(report.to_dict(), indent=2))
+        return 0
+
+    if args.command == "pqc-assess":
+        from openran.pqc_wg11 import assess_pqc_wg11
+
+        report = assess_pqc_wg11(
+            interface=args.interface,
+            kem_algorithm=args.kem,
+            sig_algorithm=args.sig,
+            mtu_bytes=args.mtu,
         )
         print(json.dumps(report.to_dict(), indent=2))
         return 0

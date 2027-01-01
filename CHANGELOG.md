@@ -3,6 +3,13 @@
 All notable changes to **6G Open RAN OSS Stack (`openran-6g`)** are documented in this file.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2027-01-01
+
+### Added
+- **6G Cell-Free Massive MIMO (CF-mMIMO) User-Centric Cluster & Fronthaul Optimizer (`openran/cell_free_mimo.py`, `POST /6g/cf-mimo/evaluate`, `openran-6g cf-mimo-eval`):** Models distributed O-RU Access Point grids with 3GPP UMi large-scale fading, dynamic user-centric top-K AP clustering, coherent Maximum Ratio (MR) vs Local MMSE (L-MMSE) combining, pilot-contamination penalties, 5th-percentile cell-edge spectral-efficiency gain over single-AP cellular baselines, and Option 7.2x eCPRI fronthaul bandwidth budgeting.
+- **6G Post-Quantum Cryptography (PQC) O-RAN WG11 Readiness & Handshake Budget Analyzer (`openran/pqc_wg11.py`, `POST /6g/pqc/assess`, `openran-6g pqc-assess`):** Evaluates NIST FIPS 203 (`ML-KEM-512/768/1024`, hybrid `X25519+ML-KEM-768`) and FIPS 204 (`ML-DSA-44/65/87`) mutual TLS 1.3 wire sizes, MTU packet fragmentation, crypto CPU latency, Harvest-Now-Decrypt-Later (HNDL) quantum risk scores, and O-RAN WG11 control/management interface SLAs (`E2`, `A1`, `O1`, `O2`, `F1_C`, `OPEN_FRONTHAUL_M_PLANE`) with SHA-256 policy attestation digests.
+- **11-Gate Deterministic 6G RIC Benchmark (`benchmarks/run_ric_benchmark.py`) & OpenAPI 3.1.0 Wiring (`openran/openapi.py`):** Added CF-mMIMO cell-edge/fronthaul and PQC WG11 E2 handshake SLA verification gates plus OpenAPI 3.1.0 schema entries for `/6g/cf-mimo/evaluate` and `/6g/pqc/assess`.
+
 ## [1.5.0] - 2026-12-29
 
 ### Added

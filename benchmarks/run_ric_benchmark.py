@@ -14,10 +14,12 @@ import argparse
 import json
 from typing import Any, Dict
 
+from openran.cell_free_mimo import evaluate_cell_free_mimo
 from openran.e2 import E2NodeSimulator
 from openran.e2ap_codec import build_e2_setup_pdu, decode_e2ap_pdu, encode_e2ap_pdu
 from openran.near_rt_ric import NearRtRic
 from openran.ntn_xapp import NtnBeamHandoverXApp, sample_ntn_pass
+from openran.pqc_wg11 import assess_pqc_wg11
 from openran.sdl import SharedDataLayer
 from openran.smo import SmoNonRtRic
 from openran.wg11_audit import generate_wg11_compliance_report
@@ -100,6 +102,26 @@ def run_benchmark() -> Dict[str, Any]:
         wg11_report = generate_wg11_compliance_report(sdl, smo)
         wg11_compliant = bool(wg11_report["overall_compliant"]) and len(wg11_report["attestation_sha256"]) == 64
 
+        # 10. 6G Cell-Free Massive MIMO cell-edge gain & Option 7.2x fronthaul gate
+        cf_report = evaluate_cell_free_mimo(
+            carrier_ghz=12.0,
+            bandwidth_mhz=200.0,
+            num_aps=16,
+            antennas_per_ap=4,
+            num_ues=12,
+            cluster_size_k=4,
+            combining_scheme="L_MMSE",
+        )
+        cf_mimo_verified = cf_report.cell_edge_gain_x > 1.0 and cf_report.meets_fronthaul_sla
+
+        # 11. 6G Post-Quantum Cryptography (NIST ML-KEM/ML-DSA) WG11 E2 SLA gate
+        pqc_report = assess_pqc_wg11(
+            interface="E2",
+            kem_algorithm="X25519+ML-KEM-768",
+            sig_algorithm="ML-DSA-65",
+        )
+        pqc_wg11_verified = pqc_report.quantum_safe and pqc_report.meets_latency_sla
+
         audit = sdl.verify_control_audit_integrity()
         return {
             "congestion_relief_prb_pct": congestion_relief_pct,
@@ -115,6 +137,10 @@ def run_benchmark() -> Dict[str, Any]:
             "e2ap_wire_verified": e2ap_wire_verified,
             "ntn_handover_verified": ntn_handover_verified,
             "wg11_compliance_verified": wg11_compliant,
+            "cf_mimo_cell_edge_gain_x": cf_report.cell_edge_gain_x,
+            "cf_mimo_verified": cf_mimo_verified,
+            "pqc_e2_handshake_ms": pqc_report.total_handshake_ms,
+            "pqc_wg11_verified": pqc_wg11_verified,
             "audit_integrity_verified": audit["integrity_verified"],
         }
     finally:
@@ -136,6 +162,8 @@ def main() -> None:
     assert res["e2ap_wire_verified"] is True, "E2AP wire framing round-trip failed"
     assert res["ntn_handover_verified"] is True, "NTN LEO beam handover/Doppler check failed"
     assert res["wg11_compliance_verified"] is True, "WG11 compliance attestation failed"
+    assert res["cf_mimo_verified"] is True, "6G CF-mMIMO cell-edge/fronthaul gate failed"
+    assert res["pqc_wg11_verified"] is True, "6G PQC WG11 E2 handshake gate failed"
     assert res["audit_integrity_verified"] is True, "Control audit hash integrity failed"
 
 

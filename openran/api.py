@@ -22,6 +22,7 @@ from typing import Any, Dict, Optional, Tuple
 from urllib.parse import parse_qs, urlparse
 
 from openran.__version__ import __version__
+from openran.cell_free_mimo import evaluate_cell_free_mimo
 from openran.e2 import E2NodeSimulator
 from openran.e2ap_codec import (
     E2apFrameError,
@@ -34,6 +35,7 @@ from openran.isac_radar import analyze_isac_link
 from openran.near_rt_ric import NearRtRic
 from openran.ntn_xapp import NtnBeamHandoverXApp, NtnSatelliteLink, sample_ntn_pass
 from openran.openapi import build_oran_openapi_spec
+from openran.pqc_wg11 import assess_pqc_wg11
 from openran.ris_controller import evaluate_ris_link, synthesize_phase_profile
 from openran.sdl import SharedDataLayer
 from openran.semantic_comm import evaluate_semantic_link
@@ -359,6 +361,38 @@ class OpenRanApp:
                         cpi_ms=float(payload.get("cpi_ms", 10.0)),
                         snr_db=float(payload.get("snr_db", 15.0)),
                         sensing_duty_ratio=float(payload.get("sensing_duty_ratio", 0.25)),
+                    )
+                except (TypeError, ValueError) as exc:
+                    return int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": str(exc)}
+                return int(HTTPStatus.OK), "application/json; charset=utf-8", report.to_dict()
+
+            if path == "/6g/cf-mimo/evaluate":
+                try:
+                    report = evaluate_cell_free_mimo(
+                        carrier_ghz=float(payload.get("carrier_ghz", 12.0)),
+                        bandwidth_mhz=float(payload.get("bandwidth_mhz", 200.0)),
+                        num_aps=int(payload.get("num_aps", 16)),
+                        antennas_per_ap=int(payload.get("antennas_per_ap", 4)),
+                        num_ues=int(payload.get("num_ues", 12)),
+                        cluster_size_k=int(payload.get("cluster_size_k", 4)),
+                        combining_scheme=str(payload.get("combining_scheme") or "L_MMSE"),
+                        pilot_length=int(payload.get("pilot_length", 16)),
+                        fronthaul_cap_gbps_per_ap=float(payload.get("fronthaul_cap_gbps_per_ap", 25.0)),
+                    )
+                except (TypeError, ValueError) as exc:
+                    return int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": str(exc)}
+                return int(HTTPStatus.OK), "application/json; charset=utf-8", report.to_dict()
+
+            if path == "/6g/pqc/assess":
+                try:
+                    rtt_raw = payload.get("rtt_override_ms")
+                    report = assess_pqc_wg11(
+                        interface=str(payload.get("interface") or "E2"),
+                        kem_algorithm=str(payload.get("kem_algorithm") or "X25519+ML-KEM-768"),
+                        sig_algorithm=str(payload.get("sig_algorithm") or "ML-DSA-65"),
+                        mtu_bytes=int(payload.get("mtu_bytes", 1500)),
+                        cert_chain_depth=int(payload.get("cert_chain_depth", 2)),
+                        rtt_override_ms=None if rtt_raw is None else float(rtt_raw),
                     )
                 except (TypeError, ValueError) as exc:
                     return int(HTTPStatus.BAD_REQUEST), "application/json; charset=utf-8", {"error": str(exc)}

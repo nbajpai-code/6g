@@ -55,5 +55,7 @@ def build_oran_openapi_spec(version: str = __version__) -> Dict[str, Any]:
             "/6g/thz/link-budget": {"post": {"summary": "Compute 6G sub-THz (100-300 GHz) molecular absorption & massive MIMO link budget", "responses": {"200": {"description": "Sub-THz link budget"}}}},
             "/6g/energy/optimize": {"post": {"summary": "Optimize 6G AI-RAN cell sleep modes (SM1-SM4) and CO2 savings", "responses": {"200": {"description": "Hourly energy plan"}}}},
             "/6g/isac/analyze": {"post": {"summary": "Analyze 6G ISAC radar range/velocity resolution, CRLB, and comm capacity", "responses": {"200": {"description": "ISAC link report"}}}},
+            "/6g/cf-mimo/evaluate": {"post": {"summary": "Evaluate 6G user-centric Cell-Free Massive MIMO SE, cell-edge gain, and Option 7.2x fronthaul budget", "responses": {"200": {"description": "CF-mMIMO evaluation report"}}}},
+            "/6g/pqc/assess": {"post": {"summary": "Assess NIST FIPS 203/204 Post-Quantum Cryptography handshake latency and O-RAN WG11 compliance", "responses": {"200": {"description": "PQC WG11 readiness report"}}}},
         },
     }
